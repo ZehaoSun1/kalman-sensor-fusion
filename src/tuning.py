@@ -99,9 +99,9 @@ TUNING_COLORS = {
 
 # Human-readable labels for plot legends
 TUNING_LABELS = {
-    "near-optimal": "near-optimal  (sq=2.0,   r×0.5)",
-    "jittery":      "jittery       (sq=100,    r×0.05)",
-    "sluggish":     "sluggish      (sq=0.001,  r×10.0)",
+    "near-optimal": "near-optimal  (sigma_q=2.0,   r×0.5)",
+    "jittery":      "jittery       (sigma_q=100,    r×0.05)",
+    "sluggish":     "sluggish      (sigma_q=0.001,  r×10.0)",
 }
 
 
@@ -239,7 +239,7 @@ def plot_heatmap(
             ha="center", va="center", alpha=0.90,
             bbox=dict(boxstyle="round,pad=0.3", fc="black", alpha=0.35))
     # Bottom-right (low Q, high R): filter ignores measurements → sluggish
-    ax.text(0.82, 0.14, "LOW Q / HIGH R\nslugish",
+    ax.text(0.82, 0.14, "LOW Q / HIGH R\nsluggish",
             transform=ax.transAxes, fontsize=8.5, color="white",
             ha="center", va="center", alpha=0.90,
             bbox=dict(boxstyle="round,pad=0.3", fc="black", alpha=0.35))
@@ -247,7 +247,7 @@ def plot_heatmap(
     ax.set_xlabel("Measurement noise scale  r_scale\n"
                   "(low = sensors trusted;  high = sensors distrusted)",
                   fontsize=9)
-    ax.set_ylabel("Process noise  sq  (m/s²)\n"
+    ax.set_ylabel("Process noise  sigma_q  (m/s²)\n"
                   "(low = physics model trusted;  high = physics model distrusted)",
                   fontsize=9)
     ax.set_title(
