@@ -151,6 +151,13 @@ the known zero altitude.
 The sweep optimum achieves a **26× improvement** over dead-reckoning and a
 **9× improvement** over the Phase 3 default.
 
+> **Note on the r_scale optimum.** The sweep's best $r\_\text{scale} = 0.19$
+> tells the filter the sensors are ~5× more precise than their datasheet specs.
+> This happens to reduce RMSE on the specific noise realization used (seed 42)
+> by making the Kalman gain larger, but it is not a physically grounded choice.
+> Phase 5 uses datasheet-spec measurement noise so the comparison there is
+> on a principled footing.
+
 ### Phase 5 — Extended Kalman Filter (EKF)
 
 The linear KF requires all relationships to be linear. A real barometer
@@ -172,10 +179,26 @@ $$y = z_P - P(\hat{h}^-)$$
 
 and the Kalman gain is computed with the local $H$ instead of a fixed matrix.
 
-| Method | RMSE | Notes |
-|---|---|---|
-| Linear KF (altitude baro, $\sigma_q=6.1$) | 0.45 m | pre-inverts pressure to altitude |
-| EKF (pressure baro, $\sigma_q=6.1$) | 0.48 m | handles nonlinearity internally |
+Both Phase 5 filters use $\sigma_q = 6.1$ (the optimal process noise from
+Phase 4) with **datasheet-spec measurement noise** ($\sigma_\text{GPS} = 3.0$ m,
+$\sigma_P = 18$ Pa $\approx 1.5$ m altitude equivalent) — *not* Phase 4's
+aggressive $r\_\text{scale} = 0.19$ tuning. This is intentional: the goal is
+to isolate the effect of the nonlinear measurement model, not to chase the
+lowest possible RMSE. The 0.45 m vs. 0.48 m comparison is therefore apples-to-
+apples; both filters receive sensors at the same noise level.
+
+| Method | $\sigma_q$ | $r\_\text{scale}$ | RMSE | Notes |
+|---|---|---|---|---|
+| Linear KF (altitude baro) | 6.1 | 1.0 (default) | 0.45 m | pre-inverts pressure to altitude |
+| EKF (pressure baro) | 6.1 | 1.0 (default) | 0.48 m | handles nonlinearity internally |
+
+The EKF's 0.48 m is slightly higher than the linear KF's 0.45 m, not because
+the EKF is worse but because the two sensors carry slightly different noise
+characteristics (pressure noise is Gaussian; altitude derived from pressure is
+non-Gaussian). Both are far below Phase 4's datasheet-spec linear KF (2.48 m)
+because they share Phase 4's $\sigma_q = 6.1$. The gap to Phase 4's
+sweep-optimum 0.26 m is entirely due to the measurement noise $R$: applying
+$r\_\text{scale} = 0.19$ to the EKF would produce comparable RMSE.
 
 The two are nearly identical on this 138 m trajectory because $|dP/dh|$
 changes by only ~1.3% between ground and apogee. The EKF's advantage grows
@@ -215,6 +238,12 @@ The third panel shows the EKF's Jacobian $|dP/dh|$ varying as altitude
 changes — this is the local linearisation slope being recomputed each step.
 A linear filter uses the sea-level constant (12.0 Pa/m) for the entire
 flight; the EKF adapts it continuously.
+
+Both filters here use identical tuning ($\sigma_q = 6.1$, datasheet-spec $R$),
+so the 0.45 m vs. 0.48 m gap isolates the measurement-model difference alone.
+The EKF's RMSE is higher than Phase 4's sweep optimum (0.26 m) because Phase 4
+applied aggressive $r\_\text{scale} = 0.19$ tuning on top — see the note in the
+Phase 4 section above.
 
 ---
 
