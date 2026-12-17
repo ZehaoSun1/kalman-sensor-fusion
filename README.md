@@ -148,8 +148,12 @@ the known zero altitude.
 | Sweep optimum | 6.1 | 0.19 | **0.26 m** |
 | Sluggish | 0.001 | 10.0 | 6.57 m |
 
-The sweep optimum achieves a **26× improvement** over dead-reckoning and a
-**9× improvement** over the Phase 3 default.
+On this one noise realization the sweep optimum reaches 0.26 m RMSE, but that
+number is not the filter's real performance: as the note below explains, it
+comes from telling the filter the sensors are ~5× better than their datasheets.
+The trustworthy improvement over dead-reckoning is the datasheet-spec result,
+**2.8×** (2.48 m vs. 6.89 m). What the sweep does show reliably is the
+direction of the fix: the Phase 3 process noise ($\sigma_q = 0.5$) was too small.
 
 > **Note on the r_scale optimum.** The sweep's best $r\_\text{scale} = 0.19$
 > tells the filter the sensors are ~5× more precise than their datasheet specs.
