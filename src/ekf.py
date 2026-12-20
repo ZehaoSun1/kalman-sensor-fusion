@@ -560,7 +560,7 @@ if __name__ == "__main__":
     print(f"    Range seen in flight:     [{J_min:.3f}, {J_max:.3f}] Pa/m")
     print()
     print("  Interpretation:")
-    print("    The Jacobian changes by only ~0.8% across this 138 m flight,")
+    print(f"    The Jacobian changes by only {(J_max - J_min) / J_max * 100:.1f}% across this 138 m flight,")
     print("    so the linear KF and EKF achieve similar RMSE here.  On a")
     print("    high-altitude vehicle (1000 m+) the Jacobian changes by 6%+,")
     print("    making the EKF's local re-linearisation meaningfully more accurate.")
