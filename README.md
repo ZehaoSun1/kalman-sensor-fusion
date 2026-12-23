@@ -39,6 +39,7 @@ src/
   kalman_filter.py  Phase 3 — linear Kalman filter
   tuning.py         Phase 4 — Q/R sensitivity sweep and heatmap
   ekf.py            Phase 5 — Extended Kalman Filter (nonlinear baro model)
+  flight_only.py    Rescores every filter from launch to touchdown only
 
 tests/              One test file per phase (78 tests total)
 results/            Output plots saved here
@@ -88,7 +89,9 @@ grows without bound:
 
 - Each integration step accumulates the sample noise into a random walk.
 - The bias drift term adds a slowly-growing systematic offset on top.
-- After 25 seconds, position error reaches **~7 m RMSE** and is still growing.
+- In flight, position error is **1.95 m RMSE** on the seed used here, and still
+  growing at touchdown. (Over the full 25 s run it reads 6.89 m, but most of that
+  is a landing glitch in the simulation. See "Flight-only scoring" below.)
 
 This is the core motivation for needing a smarter filter.
 
@@ -118,8 +121,9 @@ State vector: $x = [\text{position (m)},\ \text{velocity (m/s)}]$
 Sensors fused: accelerometer as control input $u$; GPS and barometer as
 position measurements $z$.
 
-Phase 3 result with default tuning: **2.48 m RMSE** vs. **6.89 m DR RMSE**
-— a **2.8× improvement** over dead-reckoning.
+Phase 3 result with default tuning, in flight: **0.09 m RMSE** vs. **1.95 m** for
+dead-reckoning. Scored over the full 25 s run the same two read 2.48 m and
+6.89 m; see "Flight-only scoring" below for why those are misleading.
 
 ### Phase 4 — Filter Tuning and Sensitivity Analysis
 
@@ -137,30 +141,41 @@ Two parameters control the filter's behaviour:
   → jittery.
 
 A 15×15 log-spaced grid sweep over both parameters produces a **RMSE heatmap**
-showing a clear optimal valley. Key finding: the Phase 3 default
-($\sigma_q = 0.5$) was too conservative — the filter was underweighting
-barometer corrections post-landing, causing the estimate to drift away from
-the known zero altitude.
+showing a clear optimal valley. **These scores cover the full 25 s run, which
+includes 3.8 s after touchdown**, and that turns out to decide the winner:
 
-| Configuration | $\sigma_q$ | $r\_\text{scale}$ | RMSE |
+| Configuration | $\sigma_q$ | $r\_\text{scale}$ | Full-run RMSE |
 |---|---|---|---|
 | Phase 3 default | 0.5 | 1.0 | 2.48 m |
 | Sweep optimum | 6.1 | 0.19 | **0.26 m** |
 | Sluggish | 0.001 | 10.0 | 6.57 m |
 
-On this one noise realization the sweep optimum reaches 0.26 m RMSE, but that
-number is not the filter's real performance: as the note below explains, it
-comes from telling the filter the sensors are ~5× better than their datasheets.
-The trustworthy improvement over dead-reckoning is the datasheet-spec result,
-**2.8×** (2.48 m vs. 6.89 m). What the sweep does show reliably is the
-direction of the fix: the Phase 3 process noise ($\sigma_q = 0.5$) was too small.
+### Flight-only scoring (December 2026 correction)
 
-> **Note on the r_scale optimum.** The sweep's best $r\_\text{scale} = 0.19$
-> tells the filter the sensors are ~5× more precise than their datasheet specs.
-> This happens to reduce RMSE on the specific noise realization used (seed 42)
-> by making the Kalman gain larger, but it is not a physically grounded choice.
-> Phase 5 uses datasheet-spec measurement noise so the comparison there is
-> on a principled footing.
+The rocket lands at 21.2 s. At touchdown the simulated velocity jumps from about
+−9.8 m/s to zero in one step, but the simulated acceleration stays at zero, so the
+accelerometer never feels the impact. Every estimate keeps falling. By the end of
+the run dead-reckoning is 31 m underground, and 99.9% of the Phase 3 filter's
+squared error comes from after the landing. `python -m src.flight_only` scores the
+same filters from launch to touchdown only:
+
+| Position RMSE | Full run (seed 42) | In flight (seed 42) | In flight (mean of 200 seeds) |
+|---|---|---|---|
+| Dead-reckoning | 6.89 m | 1.95 m | 0.86 m |
+| Phase 3 default, $\sigma_q = 0.5$ | 2.48 m | **0.09 m** | **0.11 m** |
+| $\sigma_q = 6.1$ | 0.45 m | 0.15 m | 0.16 m |
+| Full-run sweep optimum | 0.26 m | 0.22 m | |
+| EKF, $\sigma_q = 6.1$ | 0.48 m | 0.22 m | |
+
+So the earlier conclusion here, that $\sigma_q = 0.5$ was too small, was wrong. The
+larger process noise only won because it recovers faster from an impact the
+simulated accelerometer missed. In flight the Phase 3 default beats
+$\sigma_q = 6.1$ in 95.5% of 200 seeds, and a sweep scored on flight only picks
+nearly the same $\sigma_q / r\_\text{scale}$ ratio (0.52) as the default (0.50).
+Adding the missing impact to the accelerometer removes the effect.
+
+The full-run optimum also told the filter its sensors were ~5× better than their
+datasheets, so it was never a physically grounded choice.
 
 ### Phase 5 — Extended Kalman Filter (EKF)
 
@@ -183,26 +198,24 @@ $$y = z_P - P(\hat{h}^-)$$
 
 and the Kalman gain is computed with the local $H$ instead of a fixed matrix.
 
-Both Phase 5 filters use $\sigma_q = 6.1$ (the optimal process noise from
-Phase 4) with **datasheet-spec measurement noise** ($\sigma_\text{GPS} = 3.0$ m,
+Both Phase 5 filters use $\sigma_q = 6.1$ (the full-run sweep's process noise) with **datasheet-spec measurement noise** ($\sigma_\text{GPS} = 3.0$ m,
 $\sigma_P = 18$ Pa $\approx 1.5$ m altitude equivalent) — *not* Phase 4's
 aggressive $r\_\text{scale} = 0.19$ tuning. This is intentional: the goal is
 to isolate the effect of the nonlinear measurement model, not to chase the
-lowest possible RMSE. The 0.45 m vs. 0.48 m comparison is therefore apples-to-
-apples; both filters receive sensors at the same noise level.
+lowest possible RMSE. The comparison is not exactly even: the simulated pressure
+sensor is a little noisier (about 1.5 m of altitude) than the altitude reading the
+linear filter gets (1.0 m).
 
 | Method | $\sigma_q$ | $r\_\text{scale}$ | RMSE | Notes |
 |---|---|---|---|---|
 | Linear KF (altitude baro) | 6.1 | 1.0 (default) | 0.45 m | pre-inverts pressure to altitude |
 | EKF (pressure baro) | 6.1 | 1.0 (default) | 0.48 m | handles nonlinearity internally |
 
-The EKF's 0.48 m is slightly higher than the linear KF's 0.45 m, not because
-the EKF is worse but because the two sensors carry slightly different noise
-characteristics (pressure noise is Gaussian; altitude derived from pressure is
-non-Gaussian). Both are far below Phase 4's datasheet-spec linear KF (2.48 m)
-because they share Phase 4's $\sigma_q = 6.1$. The gap to Phase 4's
-sweep-optimum 0.26 m is entirely due to the measurement noise $R$: applying
-$r\_\text{scale} = 0.19$ to the EKF would produce comparable RMSE.
+(Full-run scores. In flight only, the two are 0.15 m and 0.22 m.)
+
+The noisier pressure sensor accounts for the gap: given the same barometer noise,
+the two filters score the same in flight (0.149 m). This comparison does not show
+an EKF advantage.
 
 The two are nearly identical on this 138 m trajectory because $|dP/dh|$
 changes by only ~1.3% between ground and apogee. The EKF's advantage grows
@@ -216,9 +229,9 @@ with altitude: at 1000 m the Jacobian changes by 6.5%; at 3000 m by 21%.
 
 ![Phase 3 result](results/phase3_kalman_filter.png)
 
-The Kalman filter keeps its position error well within its own reported ±2σ
-uncertainty band throughout the flight, including at apogee. Dead-reckoning
-diverges monotonically.
+The Kalman filter tracks the flight closely, including at apogee. Over the full run
+84.9% of its errors fall inside its own ±2σ band, less than the expected 95%,
+because of the landing glitch described above. Dead-reckoning drifts away.
 
 ### Q/R Tuning Sensitivity
 
@@ -244,10 +257,7 @@ A linear filter uses the sea-level constant (12.0 Pa/m) for the entire
 flight; the EKF adapts it continuously.
 
 Both filters here use identical tuning ($\sigma_q = 6.1$, datasheet-spec $R$),
-so the 0.45 m vs. 0.48 m gap isolates the measurement-model difference alone.
-The EKF's RMSE is higher than Phase 4's sweep optimum (0.26 m) because Phase 4
-applied aggressive $r\_\text{scale} = 0.19$ tuning on top — see the note in the
-Phase 4 section above.
+but the pressure sensor is noisier, so the gap is not the measurement model alone.
 
 ---
 
@@ -295,6 +305,7 @@ python -m src.dead_reckoning    # Phase 2: naive integration
 python -m src.kalman_filter     # Phase 3: linear Kalman filter
 python -m src.tuning            # Phase 4: Q/R sweep (takes ~10 s)
 python -m src.ekf               # Phase 5: EKF comparison
+python -m src.flight_only       # flight-only scoring, seed 42 and 200 seeds
 
 # 4. Run the full test suite (78 tests)
 python -m pytest tests/ -v

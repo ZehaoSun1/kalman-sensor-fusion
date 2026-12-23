@@ -76,8 +76,8 @@ def make_filter(dt: float, sigma_q: float, r_scale: float) -> KalmanFilter:
 # ── Three illustrative cases ──────────────────────────────────────────────────
 
 # The Phase 4 sweep reveals that the Phase 3 baseline (sigma_q=0.5) is
-# suboptimal — with only position measurements, the filter needs a larger Q
-# to aggressively track GPS/barometer readings and prevent post-landing drift.
+# suboptimal when scored over the full run, which includes 3.8 s after landing.
+# In flight only it is close to optimal: see src/flight_only.py.
 # The three cases here bracket the actual optimum from the sweep.
 #
 #   "near-optimal"  — parameters near the sweep minimum (~0.3-0.5 m RMSE)

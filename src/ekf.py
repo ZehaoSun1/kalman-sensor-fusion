@@ -63,14 +63,14 @@ For the barometric formula:
     H[0] = dP/dh = −P₀ · (L/T₀) · (g·M/R·L) · (1 − L·h/T₀)^(g·M/R·L − 1)
 
 At sea level (h=0):   |dP/dh| ≈ 12.0 Pa/m
-At apogee  (h=138m):  |dP/dh| ≈ 11.9 Pa/m   ← changes by 0.8 %
+At apogee  (h=138m):  |dP/dh| ≈ 11.9 Pa/m   ← changes by 1.3 %
 At 1 000 m:           |dP/dh| ≈ 11.2 Pa/m   ← changes by 6.5 %
 At 3 000 m:           |dP/dh| ≈  9.5 Pa/m   ← changes by 21 %
 
 By re-evaluating H at the current altitude estimate each step, the EKF uses
 the correct local slope for that point in the trajectory, rather than fixing
 the slope at one altitude forever.  On our 138 m rocket the error is small
-(~0.8 %), but for a high-altitude vehicle (sounding rocket, weather balloon)
+(~1.3 %), but for a high-altitude vehicle (sounding rocket, weather balloon)
 it becomes significant.
 
 ────────────────────────────────────────────────────────────────────────────
